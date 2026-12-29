@@ -113,7 +113,7 @@
     <string name="onboarding_vault_name_hint">Used for links that open notes in Obsidian. Must match the vault name in Obsidian.</string>
     <string name="onboarding_vault_error">This folder cannot be read. Please choose another one. Android blocks folders inside Android/data for other apps.</string>
     <string name="onboarding_vault_why">Android grants access to this one folder only. The app writes to notes only if you enable \"Write done to note\" later.</string>
-    <string name="onboarding_vault_android_data">Vaults inside Android/data, such as the app folder of Obsidian, cannot be opened by other apps. Keep the vault in a normal folder like Documents/.</string>
+    <string name="onboarding_vault_android_data">Is your vault in the app storage of Obsidian? Android blocks other apps there. Install the Vaultbell Bridge plugin in Obsidian and choose its handover folder here.</string>
     <string name="onboarding_notifications_title">Allow notifications</string>
     <string name="onboarding_notifications_text">Reminders appear as notifications, with actions for done and snooze.</string>
     <string name="onboarding_notifications_why">Without this permission the app can still index your notes, but it cannot alert you.</string>
@@ -286,4 +286,11 @@
         <item quantity="one">%d entry exported</item>
         <item quantity="other">%d entries exported</item>
     </plurals>
+    <string name="snackbar_done_queued">Done. The task is checked off in the note the next time you open Obsidian.</string>
+    <string name="onboarding_vault_bridge_detected">Handover folder of the Vaultbell Bridge plugin detected</string>
+    <string name="settings_bridge">Handover from Obsidian</string>
+    <string name="settings_bridge_unknown">No handover received yet</string>
+    <string name="settings_bridge_state">Last handover %1$s</string>
+    <string name="settings_bridge_hint">This vault lives in the app storage of Obsidian. The Vaultbell Bridge plugin hands over new and changed tasks while Obsidian is open. Open Obsidian briefly after you changed notes on another device.</string>
+    <string name="scan_error_bridge">No complete handover found. Open Obsidian and check the Vaultbell Bridge plugin.</string>
 </resources>

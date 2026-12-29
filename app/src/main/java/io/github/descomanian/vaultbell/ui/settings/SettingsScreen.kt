@@ -554,6 +554,14 @@ private fun VaultPage(
             icon = Icons.Rounded.Folder,
             onClick = actions.onPickVault
         )
+        if (s.vaultBridge) {
+            SettingsDivider()
+            SettingsRow(
+                title = stringResource(R.string.settings_bridge),
+                description = bridgeState(s.bridgeExportedAt),
+                icon = Icons.Rounded.Sync
+            )
+        }
         SettingsDivider()
         SettingsValueRow(
             title = stringResource(R.string.settings_vault_name),
@@ -595,7 +603,7 @@ private fun VaultPage(
         SettingsDivider()
         ScanNowRow(state, actions.onScanNow)
         InfoCard(
-            text = stringResource(R.string.settings_sync_hint),
+            text = stringResource(if (s.vaultBridge) R.string.settings_bridge_hint else R.string.settings_sync_hint),
             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
         )
     }
@@ -937,6 +945,19 @@ private fun AccentRow(
     }
 }
 
+/** How old the last handover from the Obsidian plugin is. */
+@Composable
+private fun bridgeState(exportedAt: Long): String =
+    if (exportedAt == 0L) {
+        stringResource(R.string.settings_bridge_unknown)
+    } else {
+        stringResource(
+            R.string.settings_bridge_state,
+            DateUtils.getRelativeTimeSpanString(exportedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                .inSentence(LocalContext.current)
+        )
+    }
+
 @Composable
 private fun ScanNowRow(
     state: SettingsUiState,
@@ -946,6 +967,7 @@ private fun ScanNowRow(
     val status =
         when {
             state.scanning -> stringResource(R.string.scan_running)
+            s.lastScanError == AppSettings.ERROR_BRIDGE -> stringResource(R.string.scan_error_bridge)
             s.lastScanError != null -> stringResource(R.string.scan_error)
             s.lastScanAt == 0L -> stringResource(R.string.scan_never)
             else ->

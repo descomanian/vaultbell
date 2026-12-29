@@ -20,7 +20,9 @@ data class VaultFile(
 
 data class VaultInfo(
     val displayName: String,
-    val hasObsidianFolder: Boolean
+    val hasObsidianFolder: Boolean,
+    /** Text of the handover file if the folder has one (see [VaultAccess.inspect]). */
+    val handover: String? = null
 )
 
 /**
@@ -79,8 +81,11 @@ class VaultAccess(context: Context) {
 
     fun hasWritePermission(treeUri: Uri): Boolean = resolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
 
-    /** Reads the folder name and checks for a `.obsidian` sub-folder. */
-    fun inspect(treeUri: Uri): VaultInfo {
+    /** Reads the folder name, checks for a `.obsidian` sub-folder and reads [handoverFile] if the folder is not a vault itself. */
+    fun inspect(
+        treeUri: Uri,
+        handoverFile: String
+    ): VaultInfo {
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
         val name =
@@ -88,7 +93,8 @@ class VaultAccess(context: Context) {
                 if (c.moveToFirst()) c.getString(0) else null
             } ?: rootId.substringAfterLast(':').substringAfterLast('/')
         val hasObsidian = children(treeUri, rootId).any { it.name == ".obsidian" && it.isDirectory }
-        return VaultInfo(displayName = name, hasObsidianFolder = hasObsidian)
+        val handover = if (hasObsidian) null else readRootFile(treeUri, handoverFile)
+        return VaultInfo(displayName = name, hasObsidianFolder = hasObsidian, handover = handover)
     }
 
     /** Walks the tree and returns all `.md` files accepted by [filter]. Hidden folders (`.obsidian`, `.trash`, `.git`) are skipped. */
@@ -118,6 +124,35 @@ class VaultAccess(context: Context) {
         }
         return result
     }
+
+    /** Text of the file [name] directly inside the chosen folder, or null if there is none. */
+    fun readRootFile(
+        treeUri: Uri,
+        name: String
+    ): String? = rootFile(treeUri, name)?.let(::readText)
+
+    /** Creates or replaces the file [name] directly inside the chosen folder. Does nothing if it already has this content. */
+    fun writeRootFile(
+        treeUri: Uri,
+        name: String,
+        text: String
+    ) {
+        val existing = rootFile(treeUri, name)
+        if (existing != null && runCatching { readText(existing) }.getOrNull() == text) return
+        val root = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        val target =
+            existing ?: DocumentsContract.createDocument(resolver, root, "text/plain", name)
+                ?: throw IOException("Cannot create $name")
+        write(target, text.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun rootFile(
+        treeUri: Uri,
+        name: String
+    ): Uri? =
+        children(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+            .firstOrNull { it.name == name && !it.isDirectory }
+            ?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it.id) }
 
     /** Lenient read for scanning. Files above [MAX_FILE_BYTES] throw [FileTooLargeException] and are skipped by the scan. */
     fun readText(documentUri: Uri): String = readBytes(documentUri).toString(Charsets.UTF_8)

@@ -254,15 +254,20 @@ private fun VaultPage(
                     TextButton(onClick = actions.onPickVault) { Text(stringResource(R.string.action_change)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    val detected = state.hasObsidianFolder || state.isBridge
                     Icon(
-                        if (state.hasObsidianFolder) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                        if (detected) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                         contentDescription = null,
-                        tint = if (state.hasObsidianFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        tint = if (detected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         stringResource(
-                            if (state.hasObsidianFolder) R.string.onboarding_vault_detected else R.string.onboarding_vault_not_detected
+                            when {
+                                state.isBridge -> R.string.onboarding_vault_bridge_detected
+                                state.hasObsidianFolder -> R.string.onboarding_vault_detected
+                                else -> R.string.onboarding_vault_not_detected
+                            }
                         ),
                         style = MaterialTheme.typography.bodyMedium
                     )

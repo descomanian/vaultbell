@@ -27,6 +27,8 @@ No account. No server. No tracking. No internet permission.
    - [ ] Take out the trash (@2026-11-15)
    ```
 
+   Vault in Obsidian's app storage? Android locks that folder for other apps. Use the [Vaultbell Bridge](docs/bridge.md) plugin.
+
 3. Vaultbell scans the folder (on start, on pull-to-refresh and every 15–240 minutes in the background), indexes open tasks with a date and schedules exact alarms.
 4. Tap the notification to open the note in Obsidian. Mark it done or snooze it right from the notification.
 
@@ -59,6 +61,7 @@ Repeating reminders work with every task format: `🔁 every day|week|month|week
 - Reminder plan: several early reminders (e.g. 2 h, 1 h, 30 min, 15 min before) and "keep nudging" stages that get denser towards the due time, with active hours.
 - Repeating reminders (daily, weekly, monthly, weekdays); done completes only the current occurrence.
 - Only one-time tasks are ever checked off in the note. Completed dates of repeating tasks go to a log you can export as Markdown into your vault.
+- Vaults in Obsidian's app storage through the optional Vaultbell Bridge plugin.
 - Note properties as reminders (`reminder`, `due`, `remind`, configurable).
 - Lock screen privacy: optionally hide reminders on the lock screen.
 - Reminders come through Do Not Disturb and silent mode (delivered as alarms, switchable).
@@ -90,7 +93,7 @@ Vaultbell reads the files on the phone. Obsidian Sync (and most sync apps) only 
 Keep *Settings → Reminders → Remind me in silent mode too* on. Reminders are then delivered like an alarm, which Do Not Disturb lets through by default.
 
 **My vault is inside `Android/data` (Obsidian's app folder) and cannot be selected.**
-Android does not let other apps open folders inside `Android/data`. Keep the vault in a normal folder such as `Documents/` (Obsidian can open a vault from there).
+Android does not let other apps open folders inside `Android/data`. Install the Vaultbell Bridge plugin in Obsidian and choose its handover folder in Vaultbell, see [docs/bridge.md](docs/bridge.md). Or keep the vault in a normal folder such as `Documents/` (Obsidian can open a vault from there).
 
 **Background scans are late.**
 Allow background activity (*Settings → System and info → Battery optimization*). Some manufacturers pause apps aggressively; see [dontkillmyapp.com](https://dontkillmyapp.com).

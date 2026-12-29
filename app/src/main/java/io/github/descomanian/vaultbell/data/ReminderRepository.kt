@@ -14,6 +14,7 @@ import io.github.descomanian.vaultbell.data.db.rule
 import io.github.descomanian.vaultbell.data.db.triggerAt
 import io.github.descomanian.vaultbell.data.settings.AppSettings
 import io.github.descomanian.vaultbell.data.settings.SettingsRepository
+import io.github.descomanian.vaultbell.parser.BridgeCodec
 import io.github.descomanian.vaultbell.parser.ParsedReminder
 import io.github.descomanian.vaultbell.parser.Recurrence
 import io.github.descomanian.vaultbell.parser.ReminderParser
@@ -22,7 +23,6 @@ import io.github.descomanian.vaultbell.parser.TaskLineEditor
 import io.github.descomanian.vaultbell.scheduler.ScheduleMode
 import io.github.descomanian.vaultbell.vault.ScanFilter
 import io.github.descomanian.vaultbell.vault.VaultAccess
-import io.github.descomanian.vaultbell.vault.VaultFile
 import io.github.descomanian.vaultbell.vault.WriteOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +43,9 @@ sealed interface ScanOutcome {
 
     data object PermissionLost : ScanOutcome
 
+    /** Handover folder without a complete file from the Obsidian plugin. The index is kept as it was. */
+    data object BridgeNotReady : ScanOutcome
+
     data class Failed(val message: String) : ScanOutcome
 }
 
@@ -50,6 +53,9 @@ sealed interface ScanOutcome {
 enum class DoneResult {
     LOCAL_ONLY,
     WRITTEN_TO_FILE,
+
+    /** Vault in Obsidian's app storage: handed over, the plugin checks the task off the next time Obsidian is open. */
+    QUEUED_FOR_OBSIDIAN,
     CONFLICT_NOT_WRITTEN,
     NOT_UTF8,
     WRITE_FAILED,
@@ -64,6 +70,7 @@ enum class DoneResult {
 /**
  * Single source of truth: keeps the Room index in sync with the vault and the alarms in sync with the index.
  */
+@Suppress("LongParameterList") // Wired by hand in AppContainer.
 class ReminderRepository(
     private val dao: ReminderDao,
     private val settings: SettingsRepository,
@@ -72,6 +79,8 @@ class ReminderRepository(
     private val notifications: Notifications,
     /** Completed dates of repeating tasks; they are never written back. */
     private val repeatLog: RepeatLog,
+    /** Completed tasks waiting for the Obsidian plugin; only used for handover folders. */
+    private val bridgeOutbox: BridgeOutbox,
     private val clock: () -> Long = System::currentTimeMillis,
     /** Called after the index changed (scan, done, snooze), e.g. to refresh the home screen widget. */
     private val onChanged: suspend () -> Unit = {}
@@ -115,18 +124,24 @@ class ReminderRepository(
         }
         val force = forceRequested || s.lastParserSignature != s.parserSignature
         val parser = ReminderParser(s.parserOptions)
-        val files = vault.listMarkdownFiles(tree, ScanFilter(s.includeFolders, s.excludeFolders))
+        val notes = if (s.vaultBridge) bridgeNotes(tree, s) else vaultNotes(tree, s)
+        if (notes == null) {
+            // Obsidian may be writing right now or the plugin is gone: keep every reminder and its alarm.
+            refreshAlarms(s)
+            recordScan(error = AppSettings.ERROR_BRIDGE)
+            return ScanOutcome.BridgeNotReady
+        }
         val known = dao.files().associateBy { it.uri }
-        val seen = HashSet<String>(files.size)
+        val seen = HashSet<String>(notes.size)
         var changed = 0
 
-        for (file in files) {
-            val uri = file.documentUri.toString()
-            seen += uri
-            if (!force && known[uri]?.lastModified == file.lastModified) continue
-            val content = runCatching { vault.readText(file.documentUri) }.getOrNull() ?: continue
-            syncFile(file, parser.parse(content, noteName = file.relativePath.substringAfterLast('/').removeSuffix(".md")), s)
-            dao.upsertFile(FileStateEntity(uri, file.relativePath, file.lastModified))
+        for (note in notes) {
+            seen += note.uri
+            if (!force && known[note.uri]?.lastModified == note.version) continue
+            val content = note.read() ?: continue
+            val name = note.relativePath.substringAfterLast('/').removeSuffix(".md")
+            syncFile(note, parser.parse(content, noteName = name), s)
+            dao.upsertFile(FileStateEntity(note.uri, note.relativePath, note.version))
             changed++
         }
 
@@ -137,25 +152,69 @@ class ReminderRepository(
             dao.deleteFiles(removed.toList())
         }
 
+        val active = refreshAlarms(s)
+        settings.update { it.copy(lastScanAt = clock(), lastScanError = null, lastParserSignature = it.parserSignature) }
+        return ScanOutcome.Success(notes.size, changed, active, alarms.canScheduleExact())
+    }
+
+    /** Rolls series and arms reminders that moved into the window (see ReminderAlarms.ARM_WINDOW_DAYS). Returns the active count. */
+    private suspend fun refreshAlarms(s: AppSettings): Int {
         rollSeries(s)
         val active = dao.allActive()
-        // Reminders that moved into the arm window since the last scan (see ReminderAlarms.ARM_WINDOW_DAYS).
         val now = clock()
         active.forEach { alarms.ensureArmed(it, s, now) }
-        settings.update { it.copy(lastScanAt = clock(), lastScanError = null, lastParserSignature = it.parserSignature) }
-        return ScanOutcome.Success(files.size, changed, active.size, alarms.canScheduleExact())
+        return active.size
     }
+
+    /** A note to index, either a file in the vault or an entry of the handover file. */
+    private class SourceNote(
+        val uri: String,
+        val relativePath: String,
+        /** File time or fingerprint; unchanged means the note is not parsed again. */
+        val version: Long,
+        /** Null if the note cannot be read right now. */
+        val read: () -> String?
+    )
+
+    private fun vaultNotes(
+        tree: Uri,
+        s: AppSettings
+    ): List<SourceNote> =
+        vault.listMarkdownFiles(tree, ScanFilter(s.includeFolders, s.excludeFolders)).map { file ->
+            SourceNote(file.documentUri.toString(), file.relativePath, file.lastModified) {
+                runCatching { vault.readText(file.documentUri) }.getOrNull()
+            }
+        }
+
+    /** Reads the export of the Obsidian plugin, or null if it is missing or incomplete. Drops completed tasks it has confirmed. */
+    private suspend fun bridgeNotes(
+        tree: Uri,
+        s: AppSettings
+    ): List<SourceNote>? {
+        val export = vault.readRootFile(tree, BridgeCodec.TASKS_FILE)?.let(BridgeCodec::decodeTasks) ?: return null
+        bridgeOutbox.acknowledge(export.acknowledged)
+        // Also repairs the copy in the folder if it was deleted. A failure is retried with the next scan.
+        writeBridgeDone(tree)
+        settings.update { it.copy(bridgeExportedAt = export.exportedAt) }
+        val filter = ScanFilter(s.includeFolders, s.excludeFolders)
+        return export.notes
+            .filter { filter.acceptsFile(it.path) }
+            .map { note -> SourceNote(BRIDGE_SCHEME + note.path, note.path, note.fingerprint()) { note.toContent() } }
+    }
+
+    private fun writeBridgeDone(tree: Uri): Boolean =
+        runCatching { vault.writeRootFile(tree, BridgeCodec.DONE_FILE, BridgeCodec.encodeDone(bridgeOutbox.entries())) }.isSuccess
 
     /**
      * Diff by line hash: unchanged lines keep their id (and snooze/done state), edits become new entries.
      * Series keep their current instance in the index as long as anchor and rule stay the same.
      */
     private suspend fun syncFile(
-        file: VaultFile,
+        file: SourceNote,
         parsed: List<ParsedReminder>,
         s: AppSettings
     ) {
-        val uri = file.documentUri.toString()
+        val uri = file.uri
         val existing = dao.forFile(uri)
         val pool = existing.groupBy { it.lineHash }.mapValues { it.value.toMutableList() }.toMutableMap()
         val keep = HashSet<Long>()
@@ -201,7 +260,7 @@ class ReminderRepository(
     private suspend fun updateMatch(
         match: ReminderEntity,
         p: ParsedReminder,
-        file: VaultFile,
+        file: SourceNote,
         s: AppSettings,
         now: Long
     ) {
@@ -306,6 +365,7 @@ class ReminderRepository(
             }
             dao.clearReminders()
             dao.clearFiles()
+            bridgeOutbox.clear()
         }
 
     suspend fun markDone(id: Long): DoneResult? =
@@ -330,7 +390,13 @@ class ReminderRepository(
                     }
                     else -> {
                         // Only one-time task lines are ever written back.
-                        val written = if (settings.current().writeDoneToFile && !e.isProperty) writeDone(e) else DoneResult.LOCAL_ONLY
+                        val s = settings.current()
+                        val written =
+                            when {
+                                !s.writeDoneToFile || e.isProperty -> DoneResult.LOCAL_ONLY
+                                s.vaultBridge -> queueDone(e, s)
+                                else -> writeDone(e)
+                            }
                         dao.update(e.copy(completedLocally = true))
                         written
                     }
@@ -351,6 +417,16 @@ class ReminderRepository(
         val advanced = e.copy(dueAt = next, doneInstanceAt = e.dueAt, snoozedUntil = null, firedAt = null, planFiredAt = null)
         dao.update(advanced)
         alarms.schedule(advanced, settings.current(), now)
+    }
+
+    /** The entry is safe in the outbox even if the folder is not writable right now; the next scan copies it again. */
+    private fun queueDone(
+        e: ReminderEntity,
+        s: AppSettings
+    ): DoneResult {
+        bridgeOutbox.add(e)
+        s.vaultUri?.let { writeBridgeDone(Uri.parse(it)) }
+        return DoneResult.QUEUED_FOR_OBSIDIAN
     }
 
     /**
@@ -381,6 +457,11 @@ class ReminderRepository(
         withContext<Unit>(Dispatchers.IO) {
             val e = dao.get(id) ?: return@withContext
             repeatLog.undo(id)
+            val s = settings.current()
+            if (s.vaultBridge) {
+                bridgeOutbox.remove(id)
+                s.vaultUri?.let { writeBridgeDone(Uri.parse(it)) }
+            }
             val previous = e.doneInstanceAt
             val restored =
                 if (e.isSeries && previous != null) {
@@ -389,7 +470,7 @@ class ReminderRepository(
                     e.copy(completedLocally = false)
                 }
             dao.update(restored)
-            alarms.schedule(restored, settings.current(), clock())
+            alarms.schedule(restored, s, clock())
             onChanged()
         }
 
@@ -473,6 +554,9 @@ class ReminderRepository(
 
     private companion object {
         const val MINUTE = 60_000L
+
+        /** Index key of notes from a handover folder; they have no document of their own. */
+        const val BRIDGE_SCHEME = "bridge:"
     }
 }
 

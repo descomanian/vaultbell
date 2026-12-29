@@ -57,6 +57,8 @@ class SettingsRepository(context: Context) {
         val hideOnLockScreen = booleanPreferencesKey("hide_on_lock_screen")
         val vaultUri = stringPreferencesKey("vault_uri")
         val vaultName = stringPreferencesKey("vault_name")
+        val vaultBridge = booleanPreferencesKey("vault_bridge")
+        val bridgeExportedAt = longPreferencesKey("bridge_exported_at")
         val include = stringPreferencesKey("include_folders")
         val exclude = stringPreferencesKey("exclude_folders")
         val scanInterval = intPreferencesKey("scan_interval_minutes")
@@ -98,6 +100,8 @@ class SettingsRepository(context: Context) {
             hideOnLockScreen = this[K.hideOnLockScreen] ?: d.hideOnLockScreen,
             vaultUri = this[K.vaultUri],
             vaultName = this[K.vaultName] ?: d.vaultName,
+            vaultBridge = this[K.vaultBridge] ?: d.vaultBridge,
+            bridgeExportedAt = this[K.bridgeExportedAt] ?: d.bridgeExportedAt,
             includeFolders = this[K.include].toFolderList(),
             excludeFolders = this[K.exclude].toFolderList(),
             scanIntervalMinutes = this[K.scanInterval] ?: d.scanIntervalMinutes,
@@ -140,6 +144,8 @@ class SettingsRepository(context: Context) {
         this[K.hideOnLockScreen] = s.hideOnLockScreen
         if (s.vaultUri != null) this[K.vaultUri] = s.vaultUri else remove(K.vaultUri)
         this[K.vaultName] = s.vaultName
+        this[K.vaultBridge] = s.vaultBridge
+        this[K.bridgeExportedAt] = s.bridgeExportedAt
         this[K.include] = s.includeFolders.joinToString("\n")
         this[K.exclude] = s.excludeFolders.joinToString("\n")
         this[K.scanInterval] = s.scanIntervalMinutes

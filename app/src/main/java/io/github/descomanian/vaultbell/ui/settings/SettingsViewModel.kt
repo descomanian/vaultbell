@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.descomanian.vaultbell.AppContainer
 import io.github.descomanian.vaultbell.data.RepeatLogFormat
 import io.github.descomanian.vaultbell.data.settings.AppSettings
+import io.github.descomanian.vaultbell.parser.BridgeCodec
 import io.github.descomanian.vaultbell.system.AppLanguage
 import io.github.descomanian.vaultbell.system.SystemStatus
 import io.github.descomanian.vaultbell.work.ScanWork
@@ -102,7 +103,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             val uri = container.settings.current().vaultUri ?: return@launch
             folderName.value =
-                withContext(Dispatchers.IO) { runCatching { container.vault.inspect(Uri.parse(uri)).displayName }.getOrNull() }
+                withContext(Dispatchers.IO) {
+                    runCatching { container.vault.inspect(Uri.parse(uri), BridgeCodec.TASKS_FILE).displayName }.getOrNull()
+                }
         }
     }
 
@@ -153,13 +156,21 @@ class SettingsViewModel(
                 withContext(Dispatchers.IO) {
                     runCatching {
                         container.vault.persistPermission(uri)
-                        container.vault.inspect(uri)
+                        container.vault.inspect(uri, BridgeCodec.TASKS_FILE)
                     }.getOrNull()
                 } ?: return@launch
+            val bridge = info.handover?.let(BridgeCodec::decodeTasks)
             val old = container.settings.current().vaultUri
             repo.clearIndex()
             if (old != null && old != uri.toString()) container.vault.releasePermission(Uri.parse(old))
-            container.settings.update { it.copy(vaultUri = uri.toString(), vaultName = info.displayName) }
+            container.settings.update {
+                it.copy(
+                    vaultUri = uri.toString(),
+                    vaultName = bridge?.vaultName ?: info.displayName,
+                    vaultBridge = bridge != null,
+                    bridgeExportedAt = bridge?.exportedAt ?: 0L
+                )
+            }
             folderName.value = info.displayName
             repo.scan(force = true)
         }

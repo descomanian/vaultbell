@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.descomanian.vaultbell.AppContainer
+import io.github.descomanian.vaultbell.parser.BridgeCodec
 import io.github.descomanian.vaultbell.system.SystemStatus
 import io.github.descomanian.vaultbell.work.ScanWork
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,8 @@ data class OnboardingUiState(
     val vaultFolderName: String = "",
     val vaultName: String = "",
     val hasObsidianFolder: Boolean = false,
+    /** The folder is a handover folder of the Obsidian plugin. */
+    val isBridge: Boolean = false,
     val vaultError: Boolean = false,
     val notificationsGranted: Boolean = false,
     val exactAlarmsGranted: Boolean = false,
@@ -60,9 +63,10 @@ class OnboardingViewModel(
                 withContext(Dispatchers.IO) {
                     runCatching {
                         container.vault.persistPermission(uri)
-                        container.vault.inspect(uri)
+                        container.vault.inspect(uri, BridgeCodec.TASKS_FILE)
                     }.getOrNull()
                 }
+            val bridge = info?.handover?.let(BridgeCodec::decodeTasks)
             _state.update {
                 if (info == null) {
                     it.copy(vaultError = true)
@@ -70,8 +74,9 @@ class OnboardingViewModel(
                     it.copy(
                         vaultUri = uri.toString(),
                         vaultFolderName = info.displayName,
-                        vaultName = info.displayName,
+                        vaultName = bridge?.vaultName ?: info.displayName,
                         hasObsidianFolder = info.hasObsidianFolder,
+                        isBridge = bridge != null,
                         vaultError = false
                     )
                 }
@@ -98,7 +103,7 @@ class OnboardingViewModel(
         val s = _state.value
         viewModelScope.launch {
             container.settings.update {
-                it.copy(onboardingDone = true, vaultUri = s.vaultUri, vaultName = s.vaultName.trim())
+                it.copy(onboardingDone = true, vaultUri = s.vaultUri, vaultName = s.vaultName.trim(), vaultBridge = s.isBridge)
             }
             ScanWork.schedulePeriodic(app, container.settings.current().scanIntervalMinutes)
             // First scan runs in the app scope so it survives leaving this screen.

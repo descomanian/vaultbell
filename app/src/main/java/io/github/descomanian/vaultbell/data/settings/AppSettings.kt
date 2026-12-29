@@ -44,6 +44,10 @@ data class AppSettings(
     // Vault
     val vaultUri: String? = null,
     val vaultName: String = "",
+    /** [vaultUri] is a handover folder of the Obsidian plugin (vault in Obsidian's app storage), not the vault itself. */
+    val vaultBridge: Boolean = false,
+    /** When the plugin last wrote the handover file; 0 = unknown. */
+    val bridgeExportedAt: Long = 0L,
     val includeFolders: List<String> = emptyList(),
     val excludeFolders: List<String> = emptyList(),
     val scanIntervalMinutes: Int = 30,
@@ -94,7 +98,8 @@ data class AppSettings(
                 defaultTimeMinutes,
                 includeFolders.joinToString("|"),
                 excludeFolders.joinToString("|"),
-                vaultUri
+                vaultUri,
+                vaultBridge
             ).joinToString(";")
 
     companion object {
@@ -109,6 +114,9 @@ data class AppSettings(
         private const val HOURS_PER_DAY = 24
 
         fun minutesToTime(minutes: Int): LocalTime = LocalTime.of(minutes / MINUTES_PER_HOUR % HOURS_PER_DAY, minutes % MINUTES_PER_HOUR)
+
+        /** [lastScanError] when the handover file is missing or incomplete. */
+        const val ERROR_BRIDGE = "bridge"
 
         val SCAN_INTERVALS = listOf(15, 30, 60, 120, 240)
         val SNOOZE_SHORT_OPTIONS = listOf(5, 10, 15, 30)

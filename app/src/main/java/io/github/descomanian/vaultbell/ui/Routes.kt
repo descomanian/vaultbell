@@ -103,6 +103,7 @@ fun HomeRoute(
                         context.getString(
                             when (event.result) {
                                 DoneResult.WRITTEN_TO_FILE -> R.string.snackbar_done_written
+                                DoneResult.QUEUED_FOR_OBSIDIAN -> R.string.snackbar_done_queued
                                 DoneResult.CONFLICT_NOT_WRITTEN -> R.string.snackbar_done_conflict
                                 DoneResult.NOT_UTF8 -> R.string.snackbar_done_not_utf8
                                 DoneResult.WRITE_FAILED -> R.string.snackbar_done_write_failed

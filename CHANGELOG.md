@@ -11,6 +11,7 @@ Target: 1.1.0 (version code 10100).
 - Write-back ("Write done to note") is now strict: only valid UTF-8 notes are edited, only the indexed line changes, mixed line endings and a BOM stay as they were, and the result is read back and compared. On a mismatch the original content is restored; a backup is kept in the app cache until the write is verified.
 
 ### Added
+- Vaults in Obsidian's app storage (`Android/data`): the Vaultbell Bridge plugin for Obsidian hands over open tasks with a date through a shared folder, Vaultbell reads that folder like a vault. "Write done to note" works too, the plugin checks the task off the next time Obsidian is open. See `docs/bridge.md`.
 - Reminder plan: several early reminders at configurable lead times (default 2 h, 1 h, 30 min, 15 min; off by default). Replaces the single early reminder; an existing early reminder setting is carried over.
 - "Keep nudging": repeated reminders on the due day that get denser towards the due time, as editable stages (default: every 2 h from the start of the day, hourly from 2 h before, every 30 min from 1 h before). Only for reminders with an explicit time; stops when done, snoozed, opened or swiped away.
 - Active hours (default 08:00–22:00) for early reminders and nudges; the main alarm always rings. Early reminders are normal notifications unless "break through Do Not Disturb" is switched on for them too.

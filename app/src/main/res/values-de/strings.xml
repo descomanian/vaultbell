@@ -113,7 +113,7 @@
     <string name="onboarding_vault_name_hint">Wird für Links genutzt, die Notizen in Obsidian öffnen. Muss dem Vault-Namen in Obsidian entsprechen.</string>
     <string name="onboarding_vault_error">Dieser Ordner kann nicht gelesen werden. Bitte wähle einen anderen. Ordner in Android/data sperrt Android für andere Apps.</string>
     <string name="onboarding_vault_why">Android gibt nur für diesen einen Ordner Zugriff frei. Die App schreibt nur in Notizen, wenn du später \"Erledigt in Notiz schreiben\" aktivierst.</string>
-    <string name="onboarding_vault_android_data">Vaults in Android/data, etwa im eigenen App-Ordner von Obsidian, können andere Apps nicht öffnen. Lege den Vault in einen normalen Ordner wie Documents/.</string>
+    <string name="onboarding_vault_android_data">Liegt dein Vault im App-Speicher von Obsidian? Den sperrt Android für andere Apps. Installiere in Obsidian das Plugin Vaultbell Bridge und wähle hier dessen Übergabeordner.</string>
     <string name="onboarding_notifications_title">Benachrichtigungen erlauben</string>
     <string name="onboarding_notifications_text">Erinnerungen erscheinen als Benachrichtigung, mit Aktionen für Erledigt und Später.</string>
     <string name="onboarding_notifications_why">Ohne diese Berechtigung kann die App deine Notizen zwar lesen, dich aber nicht erinnern.</string>
@@ -286,4 +286,11 @@
         <item quantity="one">%d Eintrag exportiert</item>
         <item quantity="other">%d Einträge exportiert</item>
     </plurals>
+    <string name="snackbar_done_queued">Erledigt. In der Notiz wird abgehakt, sobald du Obsidian wieder öffnest.</string>
+    <string name="onboarding_vault_bridge_detected">Übergabeordner des Plugins Vaultbell Bridge erkannt</string>
+    <string name="settings_bridge">Übergabe aus Obsidian</string>
+    <string name="settings_bridge_unknown">Noch keine Übergabe erhalten</string>
+    <string name="settings_bridge_state">Letzte Übergabe %1$s</string>
+    <string name="settings_bridge_hint">Dieser Vault liegt im App-Speicher von Obsidian. Das Plugin Vaultbell Bridge übergibt neue und geänderte Aufgaben, solange Obsidian offen ist. Öffne Obsidian kurz, wenn du Notizen auf einem anderen Gerät geändert hast.</string>
+    <string name="scan_error_bridge">Keine vollständige Übergabe gefunden. Öffne Obsidian und prüfe das Plugin Vaultbell Bridge.</string>
 </resources>

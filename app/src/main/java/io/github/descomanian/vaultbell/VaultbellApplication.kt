@@ -5,6 +5,7 @@ import android.content.Context
 import io.github.descomanian.vaultbell.alarm.AlarmReceiver
 import io.github.descomanian.vaultbell.alarm.Notifications
 import io.github.descomanian.vaultbell.alarm.ReminderAlarms
+import io.github.descomanian.vaultbell.data.BridgeOutbox
 import io.github.descomanian.vaultbell.data.ReminderRepository
 import io.github.descomanian.vaultbell.data.RepeatLog
 import io.github.descomanian.vaultbell.data.db.VaultbellDatabase
@@ -12,6 +13,7 @@ import io.github.descomanian.vaultbell.data.settings.SettingsRepository
 import io.github.descomanian.vaultbell.scheduler.AlarmScheduler
 import io.github.descomanian.vaultbell.vault.VaultAccess
 import io.github.descomanian.vaultbell.widget.VaultbellWidget
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -44,6 +46,7 @@ class AppContainer(context: Context) {
             alarms = alarms,
             notifications = notifications,
             repeatLog = repeatLog,
+            bridgeOutbox = BridgeOutbox(File(context.applicationContext.filesDir, "bridge-done.txt")),
             onChanged = { VaultbellWidget.refresh(context.applicationContext) }
         )
 }

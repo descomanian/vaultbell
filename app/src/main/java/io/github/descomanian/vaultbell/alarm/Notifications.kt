@@ -154,7 +154,7 @@ class Notifications(private val context: Context) {
             Intent(context, OpenNoteActivity::class.java)
                 .putExtra(ReminderAlarms.EXTRA_ID, e.id)
                 .putExtra(OpenNoteActivity.EXTRA_OBSIDIAN_URI, ObsidianLinks.openNote(s.vaultName, e.relativePath).toString())
-                .putExtra(OpenNoteActivity.EXTRA_DOCUMENT_URI, e.fileUri)
+                .putExtra(OpenNoteActivity.EXTRA_DOCUMENT_URI, e.fileUri.takeUnless { s.vaultBridge })
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(
             context,
