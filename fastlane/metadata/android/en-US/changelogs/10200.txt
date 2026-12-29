@@ -1,0 +1,1 @@
+Vaultbell 1.2: works with vaults in Obsidian's app storage. The new Vaultbell Bridge plugin for Obsidian hands open tasks with a date over through a folder you choose. Tasks you complete in Vaultbell are checked off in the note the next time Obsidian is open, if "Write done to note" is on.

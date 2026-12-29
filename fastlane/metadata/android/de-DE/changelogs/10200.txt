@@ -1,0 +1,1 @@
+Vaultbell 1.2: funktioniert jetzt mit Vaults im App-Speicher von Obsidian. Das neue Obsidian-Plugin Vaultbell Bridge übergibt offene Aufgaben mit Datum über einen Ordner deiner Wahl. In Vaultbell erledigte Aufgaben werden beim nächsten Öffnen von Obsidian in der Notiz abgehakt, wenn „Erledigt in Notiz schreiben“ an ist.
